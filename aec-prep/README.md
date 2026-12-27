@@ -4,7 +4,7 @@
 
 An offline-capable study app for the **Election Commission of Pakistan (ECP) Assistant Election Commissioner (BS-17)** recruitment. It brings the official exam brief, high-yield notes, **1,000 practice MCQs** (703 core + 246 curated-practice additions + 51 original additions; 149 core questions are tagged high-yield), full and subject mock exams, an English essay lab, and a 65-question interview room into one static folder that runs by double-clicking `index.html` — or from its hosted link.
 
-- **Live beta (GitHub Pages):** **https://advchachar.github.io/aec-prep/** — hosted from `AdvChachar/advchachar.github.io` in the `aec-prep/` folder. Open it on a laptop or phone; no install or sign-up.
+- **Live beta (GitHub Pages):** **https://advchachar.github.io/AEC_PREP/** — hosted from the public repo [`AdvChachar/AEC_PREP`](https://github.com/AdvChachar/AEC_PREP) at the repo root, Pages from `main` / root. Open it on a laptop or phone; no install or sign-up.
 - **No installation, no server build step.** Everything is plain HTML, CSS and JavaScript in this folder, so it can also be copied and run offline.
 - **No account, no tracking, no network calls.** Your progress stays in this browser's `localStorage`.
 - **Independent study aid.** Not an official ECP publication. Always re-check the official notices linked in the app before relying on a date, eligibility rule or syllabus line.
@@ -15,14 +15,14 @@ Content and official status checked: **26 December 2026**.
 
 ## 1. Quick start
 
-**Hosted (recommended for beta testers and phones):** open **https://advchachar.github.io/aec-prep/** in Chrome, Edge, Firefox or Safari. The first load needs internet; after that the loaded app makes no network calls. Progress stays in that browser on that device.
+**Hosted (recommended for beta testers and phones):** open **https://advchachar.github.io/AEC_PREP/** in Chrome, Edge, Firefox or Safari. The first load needs internet; after that the loaded app makes no network calls. Progress stays in that browser on that device.
 
 **Local / offline:** download or copy this `aec-prep` folder, keep it together, and open `index.html` in a modern browser. That needs no internet at all.
 
 1. Use the left navigation (or the menu button on a small screen) to move between sections.
 2. Press **Ctrl + K** (or click the search box) to search notes, MCQs, essay topics, model essays and interview questions from anywhere. **Esc** closes the dialog.
 
-> **Keep the folder together.** `index.html` loads the `css/`, `js/`, `data/` and `reference/` folders by relative path. If you move the app, move the whole `aec-prep` folder. For the hosted copy, push changes to the `aec-prep/` folder in `AdvChachar/advchachar.github.io` on `main`; Pages publishes it automatically.
+> **Keep the folder together.** `index.html` loads the `css/`, `js/`, `data/` and `reference/` folders by relative path. If you move the app, move the whole `aec-prep` folder. For the hosted copy, push changes to `main` in `AdvChachar/AEC_PREP`; Pages publishes from the repo root automatically.
 
 For a real phone-sized view, open it on the device itself or use your browser's device toolbar; the layout collapses to a single column, turns the sidebar into an off-canvas drawer and moves the mock palette above the question.
 
@@ -254,6 +254,7 @@ aec-prep/
 ├─ index.html                 App shell, sidebar, topbar, script tags (classic scripts, no modules)
 ├─ README.md                  This file
 ├─ BETA-TEST.md               Copy-paste invite and tester checklist
+├─ .nojekyll                  Tells GitHub Pages to serve files as-is (no Jekyll build)
 ├─ css/
 │  └─ styles.css              All styling: theme, layout, responsive breakpoints, print styles
 ├─ js/
@@ -293,6 +294,7 @@ aec-prep/
 - **High-yield set:** `data/questions/high-yield.js` holds the curated `HIGH_YIELD_IDS` list (149 core IDs) and runs after all core and curated question files, marking each match with `q.highYield = true` and exposing `window.AEC_HIGH_YIELD`. To promote or demote a question, add or remove its ID there; it then joins or leaves the **High-yield** practice scope, the question-card chip and the search label. Curated-practice additions are not automatically high-yield.
 - **Curated-practice additions:** `curated-hy41.js` (161), `curated-hp.js` (76) and `curated-rep.js` (9) each set `curated: true`, `curatedSet`, and the matching `subject`. They are provenance-labelled study aids, not official ECP content. If you add another question file, load it before `high-yield.js` in `index.html`.
 - **Original 51 additions:** `additions-51.js` holds 51 ordinary practice rows added on 26 December 2026 (6 English, 6 Islamiat, 6 Current Affairs, 6 Pakistan Affairs, 6 General Knowledge, 8 IQ, 6 Constitution, 7 Elections Act). They carry no `curated`, `curatedSet` or `highYield` flag and load after `curated-rep.js` and before `high-yield.js`.
+- **FPSC MPT past-paper MCQs (279 rows, imported 27 December 2026):** appended inside the existing subject files (no new script tags), with IDs `mpt23-001…mpt23-125` and `mpt26-001…mpt26-200` and topics `MPT 2023 – …` / `MPT 2026 – …` so each paper section can be practised on its own. Sources are the cssaspirants.pk solved papers for FPSC MPT 2023 (Special) and MPT 2026. Routing: Islamic Studies → `islamiat.js` (39), English → `english.js` (68), General Abilities → `iq.js` (96); the General Knowledge section is split by content between `general-knowledge.js` (22), `pakistan-affairs.js` (30) and `current-affairs.js` (24). Answer keys were read from the bold/underlined options in the solved PDFs; unambiguous key errors in the source (e.g. 2023 Q18, Q45, Q55, Q60, Q62, Q81, Q117) were corrected, the missing Synonym/Antonym instruction was restored to the 2026 English word items, and four broken or ambiguous items (2023 Q26, Q32, Q43, Q52) were left out. Urdu items, the 2022 paper (no answer marks in the PDF), the 2024 scanned paper (no key) and the 2025 scanned paper (OCR pending) are not imported yet. Rows carry no `curated` or `highYield` flag.
 - **Notes / topics / interview questions:** append objects to the arrays in `data/notes.js`, `data/essays.js` and `data/interview.js`. The search index is rebuilt from these arrays at runtime, so new items become searchable automatically.
 - **Deadlines, status and official facts:** edit `data/exam.js` (`meta`, `quickFacts`, `updatesWatch`, `sources`, etc.) and the matching copy in `js/views-core.js` if labels change. The sidebar footer and page footer carry the "Status checked" date and current status.
 - After any data edit, reload the page; if you add a new JS file, add its `<script>` tag to `index.html` in the right order.
@@ -303,6 +305,7 @@ aec-prep/
 
 - Verified in Chrome with a route sweep across every page (including invalid IDs and unknown routes), full mock and subject mock exams, pause/resume/reload, auto-submit at time-up, practice sessions, mistake-bank clearing, essay autosave and clock persistence, snapshot load/delete, interview mock-board scoring, export → import round-trip, reset, search (mouse and keyboard), mobile-width layout and overflow, and storage-failure handling.
 - **Question-bank audit (26 Dec 2026, post-import):** 1,000 unique IDs (703 core + 161 HY41 + 76 High-Probability + 9 repeat-pattern + 51 original additions); four distinct options per question; answer index within 0–3; non-empty explanations and references; no duplicate IDs; every `AEC_HIGH_YIELD` ID resolves to a real question (149 tagged); all 246 curated rows carry `curated`/`curatedSet` provenance; none of the 51 additions carries a curated or high-yield flag; excluded duplicates, the four date-sensitive HP rows and the generated banks are absent. Tests cover the bank's structure and sources, not the grading policy of any third party.
+- **Question-bank audit after the MPT import (27 Dec 2026):** 1,279 unique IDs (1,000 previous + 120 from MPT 2023 + 159 from MPT 2026); re-checked in Node against the exact script order in `index.html` — every row has four distinct non-empty options, an answer index in 0–3, a topic, an explanation and a reference, and no ID repeats. The previous 1,000 rows, the 246 curated rows and the 149 high-yield tags are unchanged.
 - **Practice timer:** 100 minutes for the full mock and 1 minute per question for subject mocks are training settings. The official syllabus fixes marks, not duration; the 2026 notice may specify otherwise.
 - **Model essays** are shorter than 1,500 words by design and say so; use them for structure and evidence, then expand them to exam length in the simulator.
 - **Current affairs** are frozen at 26 December 2026. Anything that happens after that date is not in the tracker or the question bank; check the "Current affairs after 26 December 2026" watch item in Exam Brief → Updates.
