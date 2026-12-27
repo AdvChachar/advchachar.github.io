@@ -2,7 +2,7 @@
 
 **AEC Prep · Created by Mr. CHACHAR**
 
-**Live beta link:** https://advchachar.github.io/aec-prep/
+**Live beta link:** https://advchachar.github.io/AEC_PREP/
 
 The short version: send the live link plus the invite below, and ask for the short feedback report at the end. Nothing needs to be zipped or emailed.
 
@@ -10,12 +10,12 @@ The short version: send the live link plus the invite below, and ask for the sho
 
 ## 1. What to send
 
-**Send just the live link:** **https://advchachar.github.io/aec-prep/**
+**Send just the live link:** **https://advchachar.github.io/AEC_PREP/**
 
 - It is hosted on **GitHub Pages** and works in current Chrome, Edge, Firefox or Safari on a laptop or phone.
-- There is no app-store install, no sign-up, no ads and no tracking. Progress is saved inside each tester's own browser on their own device.
-- The first load needs an internet connection; after that, moving around the loaded app makes no network calls.
-- **Optional offline copy:** a tester who wants full offline use can open the GitHub repo, choose **Code → Download ZIP**, extract it, and open `index.html` inside the `aec-prep` folder. Keep the `css/`, `js/`, `data/` and `reference/` folders beside it. This is not required for the beta test.
+- There is no app-store install, no sign-up and no ads. Progress is saved inside each tester's own browser on their own device. Anonymous, cookieless visit counts (GoatCounter) help improve the app.
+- The first load needs an internet connection; after that the app keeps working offline — analytics pings are simply skipped.
+- **Offline copy:** a tester who wants full offline use can open the GitHub repo (https://github.com/AdvChachar/AEC_PREP), choose **Code → Download ZIP**, extract it, and open `index.html`. Keep the `css/`, `js/`, `data/` and `reference/` folders beside it. This is not required for the beta test.
 
 **Do not send:** your exported AEC Prep backup (`.json`). It can contain your essay drafts and progress. Testers should start fresh.
 
@@ -28,9 +28,9 @@ Replace `[Name]` and send:
 ```text
 Hi [Name] — I’ve built AEC Prep, a free practice app for the Assistant Election Commissioner (BS-17) test, and I’d value your beta feedback.
 
-AEC Prep — created by Mr. CHACHAR — has 1,000 practice MCQs with explanations, high-yield notes, mock exams, an essay lab and interview practice. It opens in your browser with no app install, no sign-up, no ads and no tracking; your progress stays on your own device.
+AEC Prep — created by Mr. CHACHAR — has 1,000 practice MCQs with explanations, high-yield notes, mock exams, an essay lab and interview practice. It opens in your browser with no app install, no sign-up and no ads; your progress stays on your own device.
 
-Try it here: https://advchachar.github.io/aec-prep/
+Try it here: https://advchachar.github.io/AEC_PREP/
 
 Could you test it for 10–15 minutes? Open the link and try Dashboard, MCQ Practice, Mock Exam, Essay Lab and Progress. Then tell me your device + browser, the screen, what you expected vs what actually happened, and a screenshot if possible.
 
@@ -40,7 +40,7 @@ It’s an independent practice tool, not official ECP material. If any question 
 **Even shorter version**
 
 ```text
-Hi [Name] — could you beta-test my free AEC Prep app for 10 minutes? It’s created by Mr. CHACHAR, with 1,000 MCQs, mock exams, notes and an essay lab, and runs right in your browser: https://advchachar.github.io/aec-prep/
+Hi [Name] — could you beta-test my free AEC Prep app for 10 minutes? It’s created by Mr. CHACHAR, with 1,000 MCQs, mock exams, notes and an essay lab, and runs right in your browser: https://advchachar.github.io/AEC_PREP/
 
 Try Dashboard → MCQ Practice → Mock Exam → Progress, then send me your device, browser, a screenshot and anything that looked wrong. It’s independent practice material, not official ECP content. Thanks!
 ```
@@ -51,7 +51,7 @@ Try Dashboard → MCQ Practice → Mock Exam → Progress, then send me your dev
 
 Ask testers to use a normal browser window (not incognito) so progress can save. Tick what they can complete in 10–15 minutes:
 
-- [ ] **Open the link and check the basics.** Open https://advchachar.github.io/aec-prep/. The Dashboard should load with no blank screen. Look for the **Created by Mr. CHACHAR** credit in the sidebar, the Dashboard banner and the page footer. The question bank should say **1,000**.
+- [ ] **Open the link and check the basics.** Open https://advchachar.github.io/AEC_PREP/. The Dashboard should load with no blank screen. Look for the **Created by Mr. CHACHAR** credit in the sidebar, the Dashboard banner and the page footer. The question bank should say **1,000**.
 - [ ] **Check the Practice setup layout.** Go to **MCQ Practice**. The seven scope cards should show each icon centred inside its rounded square, the title/description readable, and the small count label on the right as a rounded pill. Nothing should be pushed into the top-left corner or cut off.
 - [ ] **Run a short practice set.** Keep **Mixed set**, choose 5 questions, start and answer them. Check that correct/wrong marking, the explanation and the reference all appear. Get at least one wrong and confirm it lands in **Mistake bank**.
 - [ ] **Spot-check the new questions.** Use the search box (or **Ctrl + K**) and search for `polyglot`, `operationalised`, `Shandur`, `Article 188` or `section 143`. Open one result; it should show the question, four options, answer explanation and reference — and should **not** show a **Curated practice** or **High-yield** chip. Try answering it.

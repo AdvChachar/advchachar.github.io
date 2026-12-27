@@ -15,9 +15,27 @@
   <meta property="og:description" content="Free offline study studio by Mr. CHACHAR: official exam brief, high-yield notes, 1,279-MCQ practice, mock exams, essay lab and interview room.">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="AEC Prep — Free ECP BS-17 Study Studio">
-  <meta name="twitter:description" content="Free offline study studio: 1,279 MCQs, mock exams, high-yield notes, essay lab and interview room. No sign-up, no tracking.">
+  <meta name="twitter:description" content="Free offline study studio: 1,279 MCQs, mock exams, high-yield notes, essay lab and interview room. No sign-up, no ads, cookieless analytics.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='23' fill='%23c4973c'/%3E%3Ccircle cx='24' cy='24' r='20' fill='%230c3328'/%3E%3Cpath d='M15.5 23.5h17v12h-17z' fill='none' stroke='%23f6ecd4' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M19 23.5v-3.5h10v3.5' fill='none' stroke='%23f6ecd4' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M19.5 29.5l3.2 3.2 5.5-6.2' fill='none' stroke='%23e8c878' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/styles.css">
+  <!-- Visitor analytics: GoatCounter (cookieless, no personal data). See js/analytics.js.
+       count.js is loaded only on the public hosted site and only if the visitor has not
+       opted out via Do Not Track / Global Privacy Control. Offline copies (file://,
+       localhost, private networks) make no analytics request at all. -->
+  <script>
+    window.goatcounter = { no_onload: true };
+    (function () {
+      var dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      if (dnt === '1' || dnt === 'yes' || navigator.globalPrivacyControl === true) return;
+      if (location.protocol === 'file:') return;
+      if (/(localhost$|^127\.|^10\.|^172\.(1[6-9]|2[0-9]|3[0-1])\.|^192\.168\.|^0\.0\.0\.0$)/.test(location.hostname)) return;
+      var s = document.createElement('script');
+      s.setAttribute('data-goatcounter', 'https://mrchachar.goatcounter.com/count');
+      s.src = 'https://gc.zgo.at/count.js';
+      s.async = true;
+      document.head.appendChild(s);
+    })();
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -111,7 +129,7 @@
 
       <footer class="site-foot">
         <p><strong>AEC Prep</strong>, created by <strong>Mr. CHACHAR</strong>, is an independent study tool for the ECP Assistant Election Commissioner (BS-17) recruitment. It is not an official ECP publication. Official notices and the Commission's published documents remain the final authority.</p>
-        <p><a href="#/brief?s=sources">Sources &amp; official PDFs</a> · Content checked 26 December 2026 · Offline-ready, no account, no tracking.</p>
+        <p><a href="#/brief?s=sources">Sources &amp; official PDFs</a> · Content checked 26 December 2026 · Offline-ready · No account · No ads · Cookieless analytics.</p>
       </footer>
     </div>
   </div>
@@ -142,6 +160,7 @@
   <script src="data/essays.js"></script>
   <script src="data/interview.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/analytics.js"></script>
   <script src="js/views-core.js"></script>
   <script src="js/views-practice.js"></script>
   <script src="js/views-essay.js"></script>

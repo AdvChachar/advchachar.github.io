@@ -458,6 +458,7 @@
       clearInterval(boardTimer);
       AEC.markActivity(1, 'interview');
       AEC.save();
+      if (AEC.track) AEC.track('interview-board-completed', 'Interview mock board completed');
       AEC.toast('Board complete — ' + total + '/' + max + ' (' + pct + '%)', pct >= 60 ? 'success' : 'info');
       AEC.go('#/interview/set/' + run.set.id);
     }

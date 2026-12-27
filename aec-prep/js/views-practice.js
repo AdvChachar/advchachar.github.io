@@ -359,6 +359,7 @@
         run.picks[i] = k; run.checked[i] = true;
         AEC.recordAnswer(q.id, k);
         AEC.markActivity(1, 'practice');
+        if (AEC.track) AEC.track('mcq-answered-' + q.subject, 'MCQ answered · ' + AEC.subjectName(q.subject));
         AEC.save();
         renderPracticeRun(root);
         return;
@@ -416,6 +417,7 @@
     AEC.state.practiceHistory = AEC.state.practiceHistory.slice(0, 80);
     AEC.state.activity.sessions.practice = (AEC.state.activity.sessions.practice || 0) + 1;
     AEC.save();
+    if (AEC.track) AEC.track('practice-completed', 'Practice session finished');
     AEC.go('#/practice/run');
   }
 
@@ -505,6 +507,7 @@
         pick = +opt.dataset.opt; checked = true;
         AEC.recordAnswer(qid, pick);
         AEC.markActivity(1, 'practice');
+        if (AEC.track) AEC.track('mcq-answered-' + q.subject, 'MCQ answered · ' + AEC.subjectName(q.subject));
         paint();
         return;
       }
@@ -554,6 +557,8 @@
       minutes: minutes, paused: false
     };
     AEC.save();
+    var mkind = mode === 'full' ? 'full' : 'subject';
+    if (AEC.track) AEC.track('mock-started-' + mkind, 'Mock started · ' + (mkind === 'full' ? 'Full paper' : 'Subject paper'));
     AEC.go('#/mock/run');
   }
 
@@ -664,6 +669,12 @@
     AEC.markActivity(total, 'mock');
     AEC.save();
     submittingMock = false;
+    var doneKind = d.mode === 'full' ? 'full' : 'subject';
+    var kindLabel = doneKind === 'full' ? 'Full paper' : 'Subject paper';
+    if (AEC.track) {
+      AEC.track('mock-completed-' + doneKind, 'Mock completed · ' + kindLabel);
+      if (last.pass) AEC.track('mock-passed-' + doneKind, 'Mock passed (60%+) · ' + kindLabel);
+    }
 
     if (auto) AEC.toast('Time is up — your paper was submitted automatically.', 'error');
     else AEC.toast('Paper submitted — ' + correct + '/' + total + ' (' + pct + '%)', last.pass ? 'success' : 'info');

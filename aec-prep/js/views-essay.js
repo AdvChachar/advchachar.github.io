@@ -484,6 +484,7 @@
       AEC.state.essay.history = AEC.state.essay.history.slice(0, 40);
       AEC.save();
       paintHistory();
+      if (AEC.track) AEC.track('essay-snapshot-saved', 'Essay snapshot saved (50+ words)');
       AEC.toast('Snapshot saved — ' + words + ' words', 'success');
     }
 

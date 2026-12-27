@@ -6,7 +6,7 @@ An offline-capable study app for the **Election Commission of Pakistan (ECP) Ass
 
 - **Live beta (GitHub Pages):** **https://advchachar.github.io/AEC_PREP/** — hosted from the public repo [`AdvChachar/AEC_PREP`](https://github.com/AdvChachar/AEC_PREP) at the repo root, Pages from `main` / root. Open it on a laptop or phone; no install or sign-up.
 - **No installation, no server build step.** Everything is plain HTML, CSS and JavaScript in this folder, so it can also be copied and run offline.
-- **No account, no tracking, no network calls.** Your progress stays in this browser's `localStorage`.
+- **No account, no ads, cookieless analytics.** Your progress stays in this browser's `localStorage`. The only outbound requests are anonymous GoatCounter visit/usage pings (no cookies, no personal data), skipped automatically when offline or when Do Not Track is on.
 - **Independent study aid.** Not an official ECP publication. Always re-check the official notices linked in the app before relying on a date, eligibility rule or syllabus line.
 
 Content and official status checked: **26 December 2026**.
@@ -15,7 +15,7 @@ Content and official status checked: **26 December 2026**.
 
 ## 1. Quick start
 
-**Hosted (recommended for beta testers and phones):** open **https://advchachar.github.io/AEC_PREP/** in Chrome, Edge, Firefox or Safari. The first load needs internet; after that the loaded app makes no network calls. Progress stays in that browser on that device.
+**Hosted (recommended for beta testers and phones):** open **https://advchachar.github.io/AEC_PREP/** in Chrome, Edge, Firefox or Safari. The first load needs internet; after that the app itself makes no network calls. While online, a small analytics beacon (GoatCounter) records anonymous visit and usage counts; offline it is simply dropped. Progress stays in that browser on that device.
 
 **Local / offline:** download or copy this `aec-prep` folder, keep it together, and open `index.html` in a modern browser. That needs no internet at all.
 
@@ -194,7 +194,9 @@ The statutory rows follow the consolidated Constitution (2026, including the 27t
 
 - All state is saved under one `localStorage` key: **`aecPrep.v1`**.
 - It contains: profile name and daily goal, seen questions, per-question stats, bookmarks, mock history and last result, any unfinished mock draft, practice history, essay draft / snapshots / checklist, interview stats / ready list / board attempts, note review ticks, and activity counts.
-- There is no server, no analytics and no outbound request. The app works from `file://`.
+- **No app server, no account, no cookies.** The app works from `file://`.
+- **Anonymous, cookieless analytics (hosted copy only).** GoatCounter (<https://www.goatcounter.com>) records visits per section (e.g. Practice, Mock Exam) and anonymous usage events (e.g. “MCQ answered · English”, “Mock completed · Full paper”) so Mr. CHACHAR can see which sections help aspirants and where to improve. No cookies are set; no personal data, question text, essay drafts or scores are sent. Do Not Track and Global Privacy Control are respected automatically.
+- **Opt out for this browser:** open the hosted link with `#toggle-goatcounter` at the end (e.g. `https://advchachar.github.io/aec-prep/#toggle-goatcounter`) once; it shows a confirmation and stops counting in that browser (opening it again re-enables). Copies opened via `file://`, `localhost` or a private network make no analytics request at all.
 - **Progress lives in one browser profile on one device.** Clearing site data, "clear browsing data", private/incognito windows that are closed, or a different browser will not show your old progress.
 - **Export a backup** from Progress & Data (or the top of that page) before clearing anything. Backups are plain JSON; importing one **replaces** all current progress in that browser. Backups include essay drafts, so store them somewhere private if you would not share your writing.
 - **Reset all progress** wipes everything in the app's storage and cannot be undone.
