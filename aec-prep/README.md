@@ -195,6 +195,7 @@ The statutory rows follow the consolidated Constitution (2026, including the 27t
 - All state is saved under one `localStorage` key: **`aecPrep.v1`**.
 - It contains: profile name and daily goal, seen questions, per-question stats, bookmarks, mock history and last result, any unfinished mock draft, practice history, essay draft / snapshots / checklist, interview stats / ready list / board attempts, note review ticks, and activity counts.
 - **No app server, no account, no cookies.** The app works from `file://`.
+- **Group Test leaderboard (optional, live windows only).** Taking a weekly paper as a timed live test and pressing Submit posts three things to the group leaderboard table in Supabase: the display name typed in, the score (correct / total), and the time used. Nothing is posted for practice papers, and no account, email, phone number or device ID is collected. The display name is public on the leaderboard (do not use a CNIC, phone number or email). The leaderboard is only contacted while you are on the Group Test pages during a live window, on the result page of a live submission, or on a leaderboard page.
 - **Anonymous, cookieless analytics (hosted copy only).** GoatCounter (<https://www.goatcounter.com>) records visits per section (e.g. Practice, Mock Exam) and anonymous usage events (e.g. “MCQ answered · English”, “Mock completed · Full paper”) so Mr. CHACHAR can see which sections help aspirants and where to improve. No cookies are set; no personal data, question text, essay drafts or scores are sent. Do Not Track and Global Privacy Control are respected automatically.
 - **Opt out for this browser:** open the hosted link with `#toggle-goatcounter` at the end (e.g. `https://advchachar.github.io/aec-prep/#toggle-goatcounter`) once; it shows a confirmation and stops counting in that browser (opening it again re-enables). Copies opened via `file://`, `localhost` or a private network make no analytics request at all.
 - **Progress lives in one browser profile on one device.** Clearing site data, "clear browsing data", private/incognito windows that are closed, or a different browser will not show your old progress.
@@ -267,12 +268,15 @@ aec-prep/
 │  ├─ views-essay.js          Essay guide, topics, model essays, writing simulator
 │  ├─ views-interview.js      Interview overview, question bank, mock boards (runner + results)
 │  ├─ views-progress.js       Progress & Data: mastery, mistake bank, bookmarks, export/import/reset
+│  ├─ group-config.js         Group Test leaderboard config (Supabase REST URL, publishable key, table name)
+│  ├─ views-group.js          Group Test: lobby, briefing, strict runner, auto-scoring, live submit, result & review, leaderboard
 │  └─ app.js                  Boot sequence, load state, bind chrome, start router, welcome toast
 ├─ data/
 │  ├─ exam.js                 2026 vacancy, eligibility, syllabus, blueprint, timeline, updates, sources
 │  ├─ notes.js                Notes for 8 subjects + current affairs tracker + final revision sheet
 │  ├─ essays.js               Essay rubric, time plan, structure, phrases, traps, checklist, topics, models
 │  ├─ interview.js            Categories, overview, 65-question bank, score guide, 6 mock sets
+│  ├─ group-tests.js          Fixed Group Test papers: 4 weekly sets (question IDs, schedule, pass mark)
 │  └─ questions/
 │     ├─ english.js (80) · islamiat.js (80) · current-affairs.js (75)
 │     ├─ pakistan-affairs.js (80) · general-knowledge.js (80) · iq.js (85)
@@ -317,6 +321,24 @@ aec-prep/
 
 ---
 
-## 12. Disclaimer
+## 12. Group Test (weekly live papers)
+
+A built-in weekly test feature for the AEC Prep WhatsApp study group. Every member gets the **same fixed paper** (same questions, same order), a **strict timer**, instant auto-scoring, and — for the timed live attempt — a shared leaderboard.
+
+- **Route:** `#/group` (sidebar → Group Test). Share link: `https://advchachar.github.io/aec-prep/#/group`.
+- **Weekly papers** (all times Pakistan Standard Time, UTC+5):
+  - Week 01 · Elections Act Mock — 20 MCQs / 20 min. Live Sun 3 Jan 2027, 9:00–9:30 PM. Practice from 9:30 PM.
+  - Week 02 · English Mock — 10 MCQs / 10 min. Live Sun 10 Jan 2027, 9:00–9:20 PM.
+  - Week 03 · Constitution Mock — 15 MCQs / 15 min. Live Sun 17 Jan 2027, 9:00–9:30 PM.
+  - Week 04 · Full Mock (Grand Test) — 100 MCQs / 100 min, 8-subject blueprint 10/10/10/10/10/15/15/20. Live Sun 24 Jan 2027, 11:00 AM–1:00 PM.
+- **How a window works.** Before `opens` the paper is locked (no peeking). During the window it is a live test: enter a display name, one live attempt per device, answers save on the device, the clock keeps running if you leave, and the paper auto-submits at zero. After `closes` the same fixed paper becomes a practice paper with full explanations — practice attempts are never sent to the leaderboard. Explanations and the answer key unlock only after the window closes.
+- **Leaderboard.** Live submissions post `test_id, name, score, total, time_used_sec` to the `aec_group_results` table (Supabase project `chrsfnahbnthksuamngi`, REST endpoint `https://chrsfnahbnthksuamngi.supabase.co`, publishable key in `js/group-config.js`). The publishable key is designed to be public; Row Level Security allows anonymous `SELECT` and `INSERT` only (no update or delete), with checks on score/total/time/name length. No PII beyond the self-chosen public display name is collected and no login exists. Best attempt per name (case-insensitive) is shown: higher score first, then faster time; ties share a rank. Members are reminded to use a nickname, never a CNIC/phone/email.
+- **Offline.** Papers, timer, scoring and review run entirely in the browser. Only posting a live score and loading a leaderboard need internet; if posting fails, the result stays saved on the device and a **Retry submission** button appears on the result page.
+- **Editing papers or dates.** `data/group-tests.js` holds `window.AEC_GROUP_TESTS = { updated, tests: [...] }`. Each test has `id` (lowercase, 3–40 chars of `a-z0-9-`), `week`, `title`, `short`, `subject`, `paper`, `minutes`, `passPercent`, `opens`, `closes` (ISO 8601 with `+05:00`) and `ids` (question IDs from the bank). Change the `opens`/`closes` dates there to reschedule; add a new object with a new `id` to add a week. The leaderboard is keyed by `id`, so never reuse an old `id` for a new paper.
+- **Where results are stored.** On the device: `groupDraft`, `groupResults`, `groupSubmitted` and `groupName` inside the usual `aecPrep.v1` backup. On the server: one row per live submission in `public.aec_group_results`.
+
+---
+
+## 13. Disclaimer
 
 AEC Prep, created by Mr. CHACHAR, is an independent, unofficial study tool. It is not affiliated with, endorsed by, or connected to the Election Commission of Pakistan or any testing agency. Official advertisements, notices, syllabi, corrigenda and the Commission's published documents are the final authority on eligibility, dates, the test pattern, marking and selection. Practice questions (including the clearly labelled curated-practice additions and the 51 original additions), notes, model essays, interview prompts and scoring bands are study material and are not official or actual exam content. Use of the app is at your own discretion; always verify deadlines and application status on `jobs.ecp.gov.pk`.

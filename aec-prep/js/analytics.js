@@ -113,6 +113,11 @@
       path += '#/practice'; title = 'MCQ Practice';
     } else if (top === 'mock') {
       path += '#/mock'; title = 'Mock Exam';
+    } else if (top === 'group') {
+      if (sub === 'take') { path += '#/group/take'; title = 'Group Test — Test paper'; }
+      else if (sub === 'result') { path += '#/group/result'; title = 'Group Test — Result'; }
+      else if (sub === 'board') { path += '#/group/board'; title = 'Group Test — Leaderboard'; }
+      else { path += '#/group'; title = 'Group Test'; }
     } else if (top === 'essay') {
       if (sub === 'topics' || sub === 'topic') { path += '#/essay/topics'; title = 'Essay Lab — Practice topics'; }
       else if (sub === 'models' || sub === 'model') { path += '#/essay/models'; title = 'Essay Lab — Model essays'; }

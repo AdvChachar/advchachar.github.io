@@ -142,6 +142,10 @@
       mockHistory: [],
       lastMock: null,
       mockDraft: null,
+      groupDraft: null,
+      groupResults: {},
+      groupSubmitted: {},
+      groupName: '',
       practiceHistory: [],
       essay: { draft: null, history: [], checklist: {} },
       interview: { stats: {}, sets: [], ready: [] },
@@ -166,6 +170,10 @@
     if (Array.isArray(raw.mockHistory)) out.mockHistory = raw.mockHistory.slice(0, 60);
     if (isObj(raw.lastMock)) out.lastMock = raw.lastMock;
     if (isObj(raw.mockDraft)) out.mockDraft = raw.mockDraft;
+    if (isObj(raw.groupDraft)) out.groupDraft = raw.groupDraft;
+    if (isObj(raw.groupResults)) out.groupResults = raw.groupResults;
+    if (isObj(raw.groupSubmitted)) out.groupSubmitted = raw.groupSubmitted;
+    if (typeof raw.groupName === 'string') out.groupName = raw.groupName.slice(0, 40);
     if (Array.isArray(raw.practiceHistory)) out.practiceHistory = raw.practiceHistory.slice(0, 80);
     if (isObj(raw.essay)) {
       if (isObj(raw.essay.draft)) out.essay.draft = raw.essay.draft;
@@ -245,7 +253,7 @@
     var obj;
     try { obj = JSON.parse(String(text || '')); } catch (e) { return { ok: false, error: 'That is not valid JSON. Paste the full backup text or choose the exported .json file.' }; }
     if (!isObj(obj)) return { ok: false, error: 'The backup file does not contain an AEC Prep object.' };
-    var known = ['qstats', 'essay', 'mockHistory', 'practiceHistory', 'activity', 'profile', 'notesRead', 'interview', 'bookmarks', 'lastMock'];
+    var known = ['qstats', 'essay', 'mockHistory', 'practiceHistory', 'activity', 'profile', 'notesRead', 'interview', 'bookmarks', 'lastMock', 'groupResults'];
     var hits = known.filter(function (k) { return k in obj; }).length;
     if (hits < 3) return { ok: false, error: 'This does not look like an AEC Prep backup (expected fields are missing).' };
     AEC.state = hydrate(obj);
@@ -536,6 +544,7 @@
     { label: 'Final 48-hour revision sheet', sub: 'Last-minute facts by subject', href: '#/learn/final', icon: 'zap', text: 'final revision last minute sheet' },
     { label: 'MCQ Practice', sub: 'Subject, topic, mistakes, bookmarks', href: '#/practice', icon: 'target', text: 'practice quiz mcq questions' },
     { label: 'Mock Exam', sub: 'Full 100-question mock and subject mocks', href: '#/mock', icon: 'mock', text: 'mock test exam timer 100 marks' },
+    { label: 'Group Test — weekly live test & leaderboard', sub: 'Fixed paper, strict timer, auto-scored', href: '#/group', icon: 'users', text: 'group test weekly live leaderboard whatsapp challenge competition paper rank' },
     { label: 'Essay Lab — guide, topics, models & simulator', sub: '1500 words, 2 hours, 50% qualifying', href: '#/essay', icon: 'essay', text: 'essay writing english topics model essay simulator rubric' },
     { label: 'Essay writing simulator', sub: 'Timed draft with autosave and word count', href: '#/essay/write', icon: 'essay', text: 'essay write draft simulator timer' },
     { label: 'Interview Room', sub: '65 questions, mock board, STAR method', href: '#/interview', icon: 'interview', text: 'interview preparation questions mock board star' },
