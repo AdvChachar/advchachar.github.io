@@ -1505,6 +1505,58 @@
     };
   }
 
+  /* ============================== public toppers loader ============================== */
+
+  AEC.loadGroupToppers = function (bodyId, weekId) {
+    var box = document.getElementById(bodyId || 'gr-toppers-body');
+    var wkEl = document.getElementById(weekId || 'gr-toppers-week');
+    if (!box) return;
+    if (!apiReady()) { box.innerHTML = '<p class="small muted">Leaderboard not connected yet — toppers will appear here once results are posted.</p>'; return; }
+    var now = Date.now();
+    var all = testsSorted();
+    var nowPkt = new Date(now + 5 * 3600000);
+    var todayYmd = nowPkt.getUTCFullYear() + '-' + AEC.pad2(nowPkt.getUTCMonth()+1) + '-' + AEC.pad2(nowPkt.getUTCDate());
+    var curWeek = weekKeyPkt(todayYmd);
+    var prevWeek = weekKeyPkt(addDaysYmd(todayYmd, -7));
+    function testsForWeek(wk){ return all.filter(function(t){ return t.weekKey === wk; }); }
+    var curTests = testsForWeek(curWeek);
+    var curClosed = curTests.filter(function(t){ return winState(t, now) === 'closed'; });
+    var useWeek = (curClosed.length > 0) ? curWeek : prevWeek;
+    var useTests = testsForWeek(useWeek);
+    var label = weekRangeLabel(useWeek);
+    if (wkEl) wkEl.textContent = label;
+    if (!useTests.length) { box.innerHTML = '<p class="small muted">No tests found for this week yet.</p>'; return; }
+    var closed = useTests.filter(function(t){ return winState(t, now) === 'closed'; });
+    var allDone = closed.length === useTests.length && useTests.length > 0;
+    var ids = useTests.map(function(t){ return t.id; });
+    apiBoardMulti(ids).then(function(rows){
+      var b = document.getElementById(bodyId || 'gr-toppers-body');
+      if (!b) return;
+      var ranked = computeWeeklyToppers(rows, ids);
+      if (!ranked.length) {
+        b.innerHTML = '<p class="small muted">' + (allDone ? 'No live submissions were posted for this week.' : 'No scores posted yet for this week. Toppers will appear after tests are completed.') + '</p>';
+        return;
+      }
+      var top3 = ranked.filter(function(r){ return r.rank <= 3; }).slice(0, 3);
+      var statusNote = allDone ? '<span class="chip chip-green">Week completed</span>' : '<span class="chip chip-gold">Week in progress</span>';
+      var htmlTop = '<div class="row mb-2" style="gap:8px;flex-wrap:wrap">' + statusNote + '<span class="xs muted">Based on ' + closed.length + ' of ' + useTests.length + ' completed test(s) this week.</span></div>';
+      htmlTop += '<div class="table-wrap"><table class="table gr-board-table"><thead><tr><th>Rank</th><th>Topper</th><th class="num">Total Score</th><th class="num">Percent</th><th class="num">Tests</th></tr></thead><tbody>';
+      htmlTop += top3.map(function(r){
+        return '<tr><td><span class="gr-rank' + (r.rank <= 3 ? ' is-' + r.rank : '') + '">' + r.rank + '</span></td>' +
+          '<td><span class="gr-name">' + esc(r.name) + '</span> <span class="chip chip-gold">Topper</span></td>' +
+          '<td class="num"><strong>' + r.totalScore + '</strong> / ' + r.totalMax + '</td>' +
+          '<td class="num gr-pct is-pass">' + r.pct + '%</td>' +
+          '<td class="num">' + r.testsPlayed + '</td></tr>';
+      }).join('');
+      htmlTop += '</tbody></table></div>';
+      if (!allDone) htmlTop += '<p class="xs muted mt-2">Final top 3 are confirmed after all tests in the week are completed.</p>';
+      b.innerHTML = htmlTop;
+    }).catch(function(){
+      var b = document.getElementById(bodyId || 'gr-toppers-body');
+      if (b) b.innerHTML = '<p class="small muted">Could not load weekly toppers right now.</p>';
+    });
+  };
+
   /* ============================== route ============================== */
 
   AEC.views.group = function (root, rest) {

@@ -111,6 +111,9 @@
       '</div>' +
     '</section>';
 
+    /* Weekly toppers (Group Test) */
+    html += '<div class="card gr-toppers mt-3" id="dash-toppers-card"><div class="card-head"><div><h2 class="card-title">' + icon('trophy', 20) + ' Weekly toppers</h2><p class="card-sub">Top 3 winners of this week\'s Group Test &mdash; named after the week\'s tests.</p></div><span class="chip chip-gold" id="dash-toppers-week"></span></div><div id="dash-toppers-body"><p class="small muted">Loading weekly toppers…</p></div></div>';
+
     if (status.daysLeft !== null && status.daysLeft >= 0) {
       html += '<div class="callout callout-gold">' + icon('calendar', 20) + '<div><span class="callout-title">' +
         (status.daysLeft === 0 ? 'Applications close today' : AEC.plural(status.daysLeft, 'day') + ' left to apply online') +
@@ -190,6 +193,8 @@
     html += '</div></section>';
 
     root.innerHTML = html;
+
+    if (typeof AEC.loadGroupToppers === 'function') AEC.loadGroupToppers('dash-toppers-body', 'dash-toppers-week');
 
     var q10 = root.querySelector('#dash-quick10');
     if (q10) q10.addEventListener('click', function () {
