@@ -1,14 +1,14 @@
-/* AEC Prep — Group Test: fixed weekly papers, strict timer, instant scoring and a
+/* AEC Prep - Group Test: fixed daily full mock papers, strict timer, instant scoring and a
  * Supabase-backed leaderboard for the AEC Prep WhatsApp study group.
  *
  * Routes:
- *   #/group                  lobby (weekly papers, status, resume banner)
- *   #/group/take/<testId>    briefing -> timed runner. Locked before `opens`;
- *                            after `closes` the same fixed paper becomes a practice paper.
+ *   #/group                  lobby (daily tests, status, resume banner, weekly toppers)
+ *   #/group/take/<testId>    briefing -> timed runner. Locked before opens;
+ *                            after closes the same fixed paper becomes a practice paper.
  *   #/group/result/<testId>  scorecard + review (explanations unlock when the window closes)
  *   #/group/board/<testId>   public leaderboard (best attempt per name)
  *
- * Everything except the leaderboard runs offline in the browser. Only a display name,
+ * Everything except the leaderboard runs offline in the browser. Only a name, email,
  * score, total and time used are sent to Supabase when a live test is submitted.
  */
 (function () {
@@ -77,9 +77,190 @@
 
   /* ============================== tests data ============================== */
 
+  function hashSeed(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    var t = seed >>> 0;
+    return function () {
+      t += 0x6D2B79F5;
+      var r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function pickDeterministic(arr, count, seedStr) {
+    var a = arr.slice();
+    var rand = rng(hashSeed(seedStr));
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a.slice(0, Math.min(count, a.length));
+  }
+  function ymdPkt(d) {
+    // d is a Date; return YYYY-MM-DD in PKT
+    var p = new Date(d.getTime() + 5 * 3600000);
+    return p.getUTCFullYear() + '-' + AEC.pad2(p.getUTCMonth() + 1) + '-' + AEC.pad2(p.getUTCDate());
+  }
+  function pktDateParts(ymd) {
+    var m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(ymd || ''));
+    if (!m) return null;
+    return { y: +m[1], mo: +m[2], d: +m[3] };
+  }
+  function pktMidnightUtcMs(ymd) {
+    var p = pktDateParts(ymd); if (!p) return NaN;
+    return Date.UTC(p.y, p.mo - 1, p.d, 0, 0, 0) - 5 * 3600000; // PKT midnight in UTC ms
+  }
+  function dayNamePkt(ymd) {
+    var ms = pktMidnightUtcMs(ymd); if (!isFinite(ms)) return '';
+    var days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    return days[new Date(ms + 5 * 3600000).getUTCDay()];
+  }
+  function isWeekendPkt(ymd) {
+    var ms = pktMidnightUtcMs(ymd); if (!isFinite(ms)) return false;
+    var dow = new Date(ms + 5 * 3600000).getUTCDay();
+    return dow === 0 || dow === 6;
+  }
+  function fmtDateLongPkt(ymd) {
+    var p = pktDateParts(ymd); if (!p) return ymd;
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return dayNamePkt(ymd) + ' ' + p.d + ' ' + months[p.mo - 1] + ' ' + p.y;
+  }
+  function addDaysYmd(ymd, n) {
+    var ms = pktMidnightUtcMs(ymd); if (!isFinite(ms)) return ymd;
+    var d = new Date(ms + n * 86400000);
+    return ymdPkt(d);
+  }
+  function weekKeyPkt(ymd) {
+    // ISO-like week key based on PKT date (Mon-start week). Returns YYYY-Www
+    var ms = pktMidnightUtcMs(ymd); if (!isFinite(ms)) return ymd;
+    var d = new Date(ms + 5 * 3600000);
+    var day = d.getUTCDay() || 7; // Mon=1..Sun=7
+    d.setUTCDate(d.getUTCDate() + 4 - day); // Thursday of this week
+    var yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+    var weekNo = Math.ceil((((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - yearStart) / 86400000) + 1) / 7);
+    return d.getUTCFullYear() + '-W' + AEC.pad2(weekNo);
+  }
+  function weekRangeLabel(weekKey) {
+    // derive Mon-Sun range label from a YYYY-Www key
+    var m = /^([0-9]{4})-W([0-9]{2})$/.exec(String(weekKey || ''));
+    if (!m) return weekKey;
+    var y = +m[1], w = +m[2];
+    // find Monday of ISO week w
+    var jan4 = Date.UTC(y, 0, 4);
+    var jan4dow = new Date(jan4).getUTCDay() || 7;
+    var monMs = jan4 - (jan4dow - 1) * 86400000 + (w - 1) * 7 * 86400000;
+    var monYmd = ymdPkt(new Date(monMs));
+    var sunYmd = addDaysYmd(monYmd, 6);
+    var mp = pktDateParts(monYmd), sp = pktDateParts(sunYmd);
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    if (!mp || !sp) return weekKey;
+    if (mp.mo === sp.mo) return mp.d + '–' + sp.d + ' ' + months[sp.mo-1] + ' ' + sp.y;
+    return mp.d + ' ' + months[mp.mo-1] + ' – ' + sp.d + ' ' + months[sp.mo-1] + ' ' + sp.y;
+  }
+
+  function buildTestsFromConfig(cfg) {
+    var tests = [];
+    if (!cfg || cfg.mode !== 'daily') return tests;
+    var blueprint = Array.isArray(cfg.blueprint) ? cfg.blueprint : [];
+    var minutes = cfg.minutes || 100;
+    var passPercent = cfg.passPercent || 60;
+    var slots = cfg.slots || { weekday: ['22:00'], weekend: ['20:00','22:00'] };
+
+    // Determine date window (PKT)
+    var nowPkt = new Date(Date.now() + 5 * 3600000);
+    var todayYmd = nowPkt.getUTCFullYear() + '-' + AEC.pad2(nowPkt.getUTCMonth()+1) + '-' + AEC.pad2(nowPkt.getUTCDate());
+    var start = cfg.startDate || todayYmd;
+    var from = addDaysYmd(todayYmd, -(cfg.daysBack || 14));
+    if (from < start) from = start;
+    var to = addDaysYmd(todayYmd, (cfg.daysAhead || 21));
+
+    // Build question pools by subject
+    var bySub = {};
+    (AEC.questions || []).forEach(function (q) {
+      if (!q || !q.id || !q.subject) return;
+      if (!bySub[q.subject]) bySub[q.subject] = [];
+      bySub[q.subject].push(q.id);
+    });
+    // stable sort pools for determinism
+    Object.keys(bySub).forEach(function (k) { bySub[k].sort(); });
+
+    for (var ymd = from; ymd <= to; ymd = addDaysYmd(ymd, 1)) {
+      var weekend = isWeekendPkt(ymd);
+      var daySlots = weekend ? (slots.weekend || ['20:00','22:00']) : (slots.weekday || ['22:00']);
+      for (var si = 0; si < daySlots.length; si++) {
+        var hm = String(daySlots[si] || '22:00');
+        var hmClean = hm.replace(':', '');
+        var id = 'gt-' + ymd.replace(/-/g,'') + '-' + hmClean;
+        var opens = ymd + 'T' + hm + ':00+05:00';
+        // closes = opens + minutes
+        var openMs = Date.parse(opens);
+        var closeMs = openMs + minutes * 60000;
+        var closeD = new Date(closeMs + 5 * 3600000);
+        var closes = closeD.getUTCFullYear() + '-' + AEC.pad2(closeD.getUTCMonth()+1) + '-' + AEC.pad2(closeD.getUTCDate()) + 'T' + AEC.pad2(closeD.getUTCHours()) + ':' + AEC.pad2(closeD.getUTCMinutes()) + ':00+05:00';
+
+        // deterministic 100-question pick by blueprint
+        var ids = [];
+        for (var bi = 0; bi < blueprint.length; bi++) {
+          var b = blueprint[bi];
+          var pool = bySub[b.subject] || [];
+          var pick = pickDeterministic(pool, b.count || 0, id + '|' + b.subject);
+          for (var pi = 0; pi < pick.length; pi++) ids.push(pick[pi]);
+        }
+        // if bank smaller than expected, fill from remaining deterministically
+        if (ids.length < 100) {
+          var used = {};
+          ids.forEach(function(x){ used[x]=1; });
+          var rest = (AEC.questions || []).map(function(q){return q.id;}).filter(function(x){return x && !used[x];}).sort();
+          var extra = pickDeterministic(rest, 100 - ids.length, id + '|fill');
+          ids = ids.concat(extra);
+        }
+
+        var labelTime = (hm === '20:00') ? '8:00 PM' : (hm === '22:00') ? '10:00 PM' : fmtPktTime(Date.parse(opens));
+        var dayLabel = fmtDateLongPkt(ymd);
+        var isWeekendSlot = weekend;
+        var title = (isWeekendSlot ? 'Weekend Full Mock' : 'Daily Full Mock') + ' — ' + dayLabel + ', ' + labelTime;
+        var short = (isWeekendSlot ? 'Weekend ' + labelTime : 'Daily ' + labelTime);
+        tests.push({
+          id: id,
+          date: ymd,
+          slot: hm,
+          weekKey: weekKeyPkt(ymd),
+          weekLabel: weekRangeLabel(weekKeyPkt(ymd)),
+          title: title,
+          short: short,
+          subject: 'mixed',
+          paper: ids.length + ' MCQs · ' + minutes + ' minutes (100 marks)',
+          minutes: minutes,
+          passPercent: passPercent,
+          opens: opens,
+          closes: closes,
+          ids: ids
+        });
+      }
+    }
+    return tests;
+  }
+
+  var _testsCache = null;
   function testsData() {
     var g = window.AEC_GROUP_TESTS || {};
-    return Array.isArray(g.tests) ? g.tests : [];
+    if (Array.isArray(g.tests)) return g.tests;
+    if (g && g.mode === 'daily') {
+      // cache per render cycle is not needed; generation is cheap and deterministic
+      // but avoid rebuilding repeatedly within same tick by caching on config+day
+      var nowPkt = new Date(Date.now() + 5 * 3600000);
+      var todayYmd = nowPkt.getUTCFullYear() + '-' + AEC.pad2(nowPkt.getUTCMonth()+1) + '-' + AEC.pad2(nowPkt.getUTCDate());
+      var cacheKey = todayYmd + '|' + (AEC.questions ? AEC.questions.length : 0);
+      if (_testsCache && _testsCache.key === cacheKey) return _testsCache.list;
+      var list = buildTestsFromConfig(g);
+      _testsCache = { key: cacheKey, list: list };
+      return list;
+    }
+    return [];
   }
 
   function testById(id) {
@@ -89,7 +270,10 @@
   }
 
   function testsSorted() {
-    return testsData().slice().sort(function (a, b) { return (a.week || 0) - (b.week || 0); });
+    return testsData().slice().sort(function (a, b) {
+      var oa = Date.parse(a.opens) || 0, ob = Date.parse(b.opens) || 0;
+      return oa - ob;
+    });
   }
 
   function passPctOf(test) { return (test && test.passPercent) || 60; }
@@ -150,11 +334,25 @@
 
   function validateName(raw) {
     var name = cleanName(raw);
-    if (name.length < 2) return { ok: false, error: 'Enter a display name of at least 2 characters.' };
+    if (name.length < 2) return { ok: false, error: 'Enter your name (at least 2 characters).' };
     var hasLetter = /[A-Za-z\u00C0-\u024F\u0600-\u06FF\u0900-\u097F]/.test(name);
-    if (!hasLetter) return { ok: false, error: 'Use a study name with letters — please do not use a phone number or CNIC.' };
-    if (/\d{7,}/.test(name.replace(/[\s-]/g, ''))) return { ok: false, error: 'Use a study name or nickname — please do not use a phone number or CNIC.' };
+    if (!hasLetter) return { ok: false, error: 'Please enter a valid name.' };
+    if (/\d{7,}/.test(name.replace(/[\s-]/g, ''))) return { ok: false, error: 'Please do not use a phone number or CNIC as your name.' };
     return { ok: true, name: name };
+  }
+
+  function cleanEmail(raw) {
+    return String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f\s]/g, '').trim().slice(0, 254);
+  }
+
+  function validateEmail(raw) {
+    var email = cleanEmail(raw);
+    if (!email) return { ok: false, error: 'Enter your email address.' };
+    if (email.length < 5 || email.length > 254 || email.indexOf('@') < 1 || email.indexOf('.') < 0) {
+      return { ok: false, error: 'Enter a valid email address (example: name@example.com).' };
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Enter a valid email address (example: name@example.com).' };
+    return { ok: true, email: email };
   }
 
   function nameKey(name) { return cleanName(name).toLowerCase(); }
@@ -229,6 +427,62 @@
     }).catch(function (err) { throw asFriendlyNet(err); });
   }
 
+  function apiBoardMulti(testIds) {
+    var c = apiCfg();
+    if (!c.ready) return Promise.reject(new Error('The leaderboard is not connected yet.'));
+    var ids = (testIds || []).filter(Boolean);
+    if (!ids.length) return Promise.resolve([]);
+    var q = '?test_id=in.(' + ids.map(function(id){ return encodeURIComponent(id); }).join(',') + ')' +
+      '&select=test_id,name,score,total,pct,time_used_sec,created_at' +
+      '&order=score.desc,time_used_sec.asc,created_at.asc&limit=5000';
+    return fetchWithTimeout(c.url + '/rest/v1/' + encodeURIComponent(c.table) + q, {
+      headers: { 'apikey': c.key }, cache: 'no-store'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('The leaderboard server returned an error (' + r.status + ').');
+      return r.json();
+    }).catch(function (err) { throw asFriendlyNet(err); });
+  }
+
+  function computeWeeklyToppers(rows, weekTestIds) {
+    // Aggregate per person across the week's tests: best attempt per (name,test), then sum.
+    var best = {}; // key -> {name,key,tests:{testId:{score,total,time}}, totalScore,totalMax,totalTime,testsPlayed}
+    (rows || []).forEach(function (r) {
+      if (!r) return;
+      var name = cleanName(r.name);
+      var key = name.toLowerCase();
+      var score = Math.round(Number(r.score));
+      var total = Math.round(Number(r.total));
+      var time = Math.max(0, Math.round(Number(r.time_used_sec) || 0));
+      var tid = String(r.test_id || '');
+      if (!key || !tid || !isFinite(score) || !isFinite(total) || total <= 0 || score < 0 || score > total) return;
+      if (!best[key]) best[key] = { name: name, key: key, byTest: {}, totalScore: 0, totalMax: 0, totalTime: 0, testsPlayed: 0 };
+      var cur = best[key].byTest[tid];
+      var better = !cur || score > cur.score || (score === cur.score && (time < cur.time || (time === cur.time && String(r.created_at||'') < String(cur.created_at||''))));
+      if (better) best[key].byTest[tid] = { score: score, total: total, time: time, created_at: String(r.created_at || '') };
+    });
+    var list = Object.keys(best).map(function (k) {
+      var p = best[k];
+      var ts = 0, tm = 0, tt = 0, n = 0;
+      Object.keys(p.byTest).forEach(function (tid) { var t = p.byTest[tid]; ts += t.score; tm += t.total; tt += t.time; n++; });
+      p.totalScore = ts; p.totalMax = tm; p.totalTime = tt; p.testsPlayed = n;
+      p.pct = tm ? Math.round(ts / tm * 100) : 0;
+      return p;
+    }).filter(function (p) { return p.testsPlayed > 0; });
+    list.sort(function (a, b) {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      if (b.pct !== a.pct) return b.pct - a.pct;
+      if (a.totalTime !== b.totalTime) return a.totalTime - b.totalTime;
+      return b.testsPlayed - a.testsPlayed;
+    });
+    var prev = null;
+    list.forEach(function (row, i) {
+      if (prev && prev.totalScore === row.totalScore && prev.pct === row.pct && prev.totalTime === row.totalTime) row.rank = prev.rank;
+      else row.rank = i + 1;
+      prev = row;
+    });
+    return list;
+  }
+
   /* Best attempt per name (case-insensitive); rank by score desc, then faster time. */
   function rankRows(rows, testId) {
     var best = {}, order = [];
@@ -268,6 +522,7 @@
     if (!st.groupResults || typeof st.groupResults !== 'object' || Array.isArray(st.groupResults)) st.groupResults = {};
     if (!st.groupSubmitted || typeof st.groupSubmitted !== 'object' || Array.isArray(st.groupSubmitted)) st.groupSubmitted = {};
     if (typeof st.groupName !== 'string') st.groupName = '';
+    if (typeof st.groupEmail !== 'string') st.groupEmail = '';
   }
 
   function draftRemaining(d) { return Math.max(0, (d.endsAt || 0) - Date.now()); }
@@ -282,19 +537,20 @@
     return !!(d && d.testId === testId && Array.isArray(d.ids) && d.ids.length && d.answers && typeof d.endsAt === 'number');
   }
 
-  function beginTest(test, mode, name) {
+  function beginTest(test, mode, name, email) {
     var ids = (test.ids || []).filter(function (id) { return AEC.qById[id]; });
     if (!ids.length) { AEC.toast('This paper has no questions yet. Tell the group admin.', 'error'); return; }
     var go = function () {
       var now = Date.now();
       AEC.state.groupDraft = {
         testId: test.id, title: test.title, short: test.short || test.title,
-        mode: mode, name: name || '',
+        mode: mode, name: name || '', email: email || '',
         ids: ids.slice(), answers: {}, flags: {}, idx: 0,
         startedAt: now, endsAt: now + test.minutes * 60000, minutes: test.minutes,
         passPercent: passPctOf(test)
       };
       if (mode === 'live' && name) AEC.state.groupName = name;
+      if (mode === 'live' && email) AEC.state.groupEmail = email;
       AEC.save();
       if (AEC.track) AEC.track('group-test-started-' + mode + '-' + test.id, 'Group test started · ' + test.title + (mode === 'practice' ? ' (practice)' : ''));
       AEC.go('#/group/take/' + test.id);
@@ -323,7 +579,7 @@
     }
     if (res.submit === 'ok') {
       return '<div class="callout gr-submit-note is-ok">' + icon('check', 18) +
-        '<div><span class="callout-title">Score posted to the leaderboard</span>Posted as <strong>' + esc(res.name) + '</strong> — ' +
+        '<div><span class="callout-title">Score posted to the leaderboard</span>Posted as <strong>' + esc(res.name) + '</strong> &mdash; ' +
         res.correct + '/' + res.total + ' (' + res.pct + '%) in ' + AEC.fmtClock(res.usedSec || 0) + '. ' +
         '<a href="#/group/board/' + esc(res.testId) + '">View leaderboard</a></div></div>';
     }
@@ -383,6 +639,7 @@
     apiSubmit({
       test_id: testId,
       name: cleanName(res.name),
+      email: cleanEmail(res.email || ''),
       score: res.correct,
       total: res.total,
       time_used_sec: res.usedSec
@@ -428,7 +685,7 @@
     var pct = total ? Math.round(correct / total * 100) : 0;
     var passPct = d.passPercent || 60;
     var res = {
-      testId: d.testId, title: d.title, mode: d.mode, name: d.name || '',
+      testId: d.testId, title: d.title, mode: d.mode, name: d.name || '', email: d.email || '',
       at: now, ids: ids, picks: picks, total: total, correct: correct, wrong: wrong, skipped: skipped,
       pct: pct, pass: pct >= passPct, passPct: passPct, minutes: d.minutes, usedSec: usedSec, auto: !!auto,
       submit: d.mode === 'live' ? 'sending' : 'na', submitError: ''
@@ -506,13 +763,15 @@
         '<a class="btn btn-outline" href="' + boardUrl + '">' + icon('trophy', 15) + ' Leaderboard</a>';
     }
 
+    var dayChip = test.date ? (isWeekendPkt(test.date) ? 'Weekend' : 'Daily') : 'Test';
+    var slotChip = test.slot === '20:00' ? '8:00 PM' : (test.slot === '22:00' ? '10:00 PM' : '');
     return '<article class="card gr-test-card' + (ws === 'open' ? ' is-open' : '') + '">' +
-      '<div class="gr-test-top"><span class="chip chip-gold">' + icon('users', 12) + ' Week ' + esc(test.week) + '</span>' + statusChip(test, now) + '</div>' +
+      '<div class="gr-test-top"><span class="chip chip-gold">' + icon('users', 12) + ' ' + esc(dayChip) + (slotChip ? ' · ' + esc(slotChip) : '') + '</span>' + statusChip(test, now) + '</div>' +
       '<div class="gr-test-head"><span class="subject-icon" style="color:' + col + '">' + icon(subjIcon, 20) + '</span>' +
       '<div><h3 class="gr-test-title">' + esc(test.title) + '</h3>' +
       '<p class="gr-test-subject">' + esc(sub) + ' · Pass ' + passPctOf(test) + '%</p></div></div>' +
       '<div class="gr-test-meta">' +
-        '<span><b>' + test.ids.length + '</b> questions</span>' +
+        '<span><b>' + test.ids.length + '</b> MCQs (100 marks)</span>' +
         '<span><b>' + test.minutes + '</b> minutes</span>' +
         '<span class="gr-test-when">' + icon('calendar', 13) + ' ' + esc(windowLine(test)) + '</span>' +
       '</div>' +
@@ -522,23 +781,27 @@
   }
 
   function renderGroupHome(root) {
-    AEC.setPage('Group Test', 'Weekly live tests');
+    AEC.setPage('Group Test', 'Daily live mock tests');
     root.onclick = null; root.onsubmit = null; root.oninput = null; root.onkeydown = null;
 
     var now = Date.now();
-    var list = testsSorted();
-    var html = '<div class="page-head"><div><span class="eyebrow">' + icon('users', 15) + ' Group Test · Weekly live test</span>' +
+    var all = testsSorted();
+    var upcoming = all.filter(function(t){ return winState(t, now) !== 'closed'; });
+    var closed = all.filter(function(t){ return winState(t, now) === 'closed'; }).reverse().slice(0, 6);
+    var list = upcoming.concat(closed);
+    var passPct = all.length ? passPctOf(all[0]) : 60;
+    var html = '<div class="page-head"><div><span class="eyebrow">' + icon('users', 15) + ' Group Test &middot; Daily live mock test</span>' +
       '<h2>Same paper. Same clock. One leaderboard.</h2>' +
-      '<p class="lead">A fixed weekly paper for the AEC Prep WhatsApp group. Every member gets the same questions in the same order, a strict timer and instant scoring. Submit while the window is open and your score joins the leaderboard.</p></div>' +
-      '<div class="row"><span class="chip chip-gold">' + icon('clock', 13) + ' Strict timer</span><span class="chip chip-green">Pass ' + passPctOf(list[0]) + '%</span><span class="chip">' + icon('trophy', 13) + ' Best score per name</span></div></div>';
+      '<p class="lead">A fixed daily full mock for the AEC Prep WhatsApp group &mdash; 100 MCQs, 100 minutes (100 marks), real AEC-style pattern. Every member gets the same paper, a strict timer and instant scoring. Daily at 10:00 PM PKT; on weekends (Saturday &amp; Sunday) two tests: 8:00 PM and 10:00 PM.</p></div>' +
+      '<div class="row"><span class="chip chip-gold">' + icon('clock', 13) + ' Daily 10:00 PM</span><span class="chip chip-gold">' + icon('clock', 13) + ' Weekends 8:00 &amp; 10:00 PM</span><span class="chip chip-green">100 marks</span><span class="chip">' + icon('trophy', 13) + ' Weekly toppers</span></div></div>';
 
     if (!list.length) {
-      root.innerHTML = html + emptyCard('No group tests have been scheduled yet', 'The group admin has not added a weekly paper. Check back soon or ask in the WhatsApp group.', '#/mock', 'Try a Mock Exam paper', 'mock');
+      root.innerHTML = html + emptyCard('No group tests have been scheduled yet', 'No test is scheduled right now. Check back soon or ask in the WhatsApp group.', '#/mock', 'Try a Mock Exam paper', 'mock');
       return;
     }
 
     if (!apiReady()) {
-      html += '<div class="callout">' + icon('info', 18) + '<div><span class="callout-title">Leaderboard not connected yet</span>Weekly papers, the timer and explanations work right now, but scores stay on this device until the group admin adds the leaderboard keys in <code>js/group-config.js</code>.</div></div>';
+      html += '<div class="callout">' + icon('info', 18) + '<div><span class="callout-title">Leaderboard not connected yet</span>Papers, the timer and explanations work right now, but scores stay on this device until the leaderboard connection is configured in <code>js/group-config.js</code>.</div></div>';
     }
 
     var draft = AEC.state.groupDraft;
@@ -556,20 +819,73 @@
         '<button class="btn btn-outline" type="button" data-gr-discard>' + icon('trash', 15) + ' Discard</button></div></div></div>';
     }
 
+    html += '<div id="gr-weekly-toppers" class="card gr-toppers"><div class="card-head"><div><h2 class="card-title">' + icon('trophy', 20) + ' Weekly toppers</h2><p class="card-sub">Top 3 winners of the week. Named after the week’s tests are completed.</p></div><span class="chip chip-gold" id="gr-toppers-week"></span></div><div id="gr-toppers-body"><p class="small muted">Loading weekly toppers…</p></div></div>';
+
     html += '<div class="grid g2 gr-tests">' + list.map(function (t) { return testCardHtml(t, now); }).join('') + '</div>';
 
     html += '<div class="card gr-how"><div class="card-head"><div><h2 class="card-title">' + icon('lightbulb', 20) + ' How the Group Test works</h2>' +
-      '<p class="card-sub">Built for the AEC Prep WhatsApp study group — fixed paper, honest clock, fair review.</p></div></div>' +
+      '<p class="card-sub">Built for the AEC Prep WhatsApp study group &mdash; fixed paper, honest clock, fair review.</p></div></div>' +
       '<ol class="gr-rules">' +
-      '<li><b>Fixed paper.</b> Every member gets the same questions in the same order. Upcoming papers stay locked until their window opens.</li>' +
+      '<li><b>Fixed real mock.</b> Every test is a 100-MCQ, 100-minute (100 marks) AEC-style full mock. Every member gets the same questions in the same order. Upcoming papers stay locked until their window opens.</li>' +
+      '<li><b>Daily schedule.</b> One test daily at 10:00 PM PKT. On weekends (Saturday &amp; Sunday) two tests: 8:00 PM and 10:00 PM PKT.</li>' +
       '<li><b>Strict clock.</b> The timer runs even if you close the tab and auto-submits at zero. One live attempt per device.</li>' +
-      '<li><b>One leaderboard.</b> Submitting in the live window posts your display name, score and time. Best attempt per name is ranked — higher score first, then faster time.</li>' +
+      '<li><b>Leaderboard &amp; history.</b> Submitting in the live window posts your name, email, score and time. Best attempt per name is ranked &mdash; higher score first, then faster time. Your results are saved for the leaderboard and history.</li>' +
+      '<li><b>Weekly toppers.</b> After the week&rsquo;s tests, the top 3 weekly winners are named on the site as the toppers.</li>' +
       '<li><b>Fair review.</b> The answer key and explanations unlock when the window closes, so late starters cannot peek.</li>' +
-      '<li><b>No account, no personal data.</b> Only your self-chosen display name, score and time are sent. Never use your CNIC, phone number or email as your name.</li>' +
-      '<li><b>Works offline too.</b> Papers, timer, scoring and explanations run in your browser. Only the leaderboard needs an internet connection.</li>' +
-      '</ol></div>';
+      '</ol>' +
+      '<p class="xs muted mt-2"><b>Disclaimer:</b> Your name and email are saved in the database for result and leaderboard creation purposes only.</p></div>';
 
     root.innerHTML = html;
+
+    // Load weekly toppers (async)
+    (function loadWeeklyToppers(){
+      var box = document.getElementById('gr-toppers-body');
+      var wkEl = document.getElementById('gr-toppers-week');
+      if (!box) return;
+      if (!apiReady()) { box.innerHTML = '<p class="small muted">Leaderboard not connected yet — toppers will appear here once results are posted.</p>'; return; }
+      var nowPkt = new Date(Date.now() + 5 * 3600000);
+      var todayYmd = nowPkt.getUTCFullYear() + '-' + AEC.pad2(nowPkt.getUTCMonth()+1) + '-' + AEC.pad2(nowPkt.getUTCDate());
+      // show last completed week if current week has no closed tests yet
+      var curWeek = weekKeyPkt(todayYmd);
+      var prevWeek = weekKeyPkt(addDaysYmd(todayYmd, -7));
+      function testsForWeek(wk){ return all.filter(function(t){ return t.weekKey === wk; }); }
+      var curTests = testsForWeek(curWeek);
+      var curClosed = curTests.filter(function(t){ return winState(t, now) === 'closed'; });
+      var useWeek = (curClosed.length > 0) ? curWeek : prevWeek;
+      var useTests = testsForWeek(useWeek);
+      var label = weekRangeLabel(useWeek);
+      if (wkEl) wkEl.textContent = label;
+      if (!useTests.length) { box.innerHTML = '<p class="small muted">No tests found for this week yet.</p>'; return; }
+      var closed = useTests.filter(function(t){ return winState(t, now) === 'closed'; });
+      var allDone = closed.length === useTests.length && useTests.length > 0;
+      var ids = useTests.map(function(t){ return t.id; });
+      apiBoardMulti(ids).then(function(rows){
+        var b = document.getElementById('gr-toppers-body');
+        if (!b) return;
+        var ranked = computeWeeklyToppers(rows, ids);
+        if (!ranked.length) {
+          b.innerHTML = '<p class="small muted">' + (allDone ? 'No live submissions were posted for this week.' : 'No scores posted yet for this week. Toppers will appear after tests are completed.') + '</p>';
+          return;
+        }
+        var top3 = ranked.filter(function(r){ return r.rank <= 3; }).slice(0,3);
+        var statusNote = allDone ? '<span class="chip chip-green">Week completed</span>' : '<span class="chip chip-gold">Week in progress</span>';
+        var htmlTop = '<div class="row mb-2" style="gap:8px;flex-wrap:wrap">' + statusNote + '<span class="xs muted">Based on ' + closed.length + ' of ' + useTests.length + ' completed test(s) this week.</span></div>';
+        htmlTop += '<div class="table-wrap"><table class="table gr-board-table"><thead><tr><th>Rank</th><th>Topper</th><th class="num">Total Score</th><th class="num">Percent</th><th class="num">Tests</th></tr></thead><tbody>';
+        htmlTop += top3.map(function(r){
+          return '<tr><td><span class="gr-rank' + (r.rank <= 3 ? ' is-' + r.rank : '') + '">' + r.rank + '</span></td>' +
+            '<td><span class="gr-name">' + esc(r.name) + '</span> <span class="chip chip-gold">Topper</span></td>' +
+            '<td class="num"><strong>' + r.totalScore + '</strong> / ' + r.totalMax + '</td>' +
+            '<td class="num gr-pct is-pass">' + r.pct + '%</td>' +
+            '<td class="num">' + r.testsPlayed + '</td></tr>';
+        }).join('');
+        htmlTop += '</tbody></table></div>';
+        if (!allDone) htmlTop += '<p class="xs muted mt-2">Final top 3 are confirmed after all tests in the week are completed.</p>';
+        b.innerHTML = htmlTop;
+      }).catch(function(err){
+        var b = document.getElementById('gr-toppers-body');
+        if (b) b.innerHTML = '<p class="small muted">Could not load weekly toppers right now.</p>';
+      });
+    })();
 
     root.onclick = function (e) {
       if (!e.target.closest('[data-gr-discard]')) return;
@@ -623,7 +939,8 @@
     var now = Date.now();
     var ws = winState(test, now);
     var submitted = AEC.state.groupSubmitted[test.id];
-    var head = '<div class="page-head"><div><span class="eyebrow">' + icon('users', 15) + ' Group Test · Week ' + esc(test.week) + '</span>' +
+    var weekLabel = test.weekLabel || (test.week ? ('Week ' + test.week) : (test.date ? fmtDateLongPkt(test.date) : 'Test'));
+    var head = '<div class="page-head"><div><span class="eyebrow">' + icon('users', 15) + ' Group Test &middot; ' + esc(weekLabel) + '</span>' +
       '<h2>' + esc(test.title) + '</h2>' +
       '<p class="lead">' + esc(windowLine(test)) + ' · ' + test.ids.length + ' questions · ' + test.minutes + ' minutes · pass ' + passPctOf(test) + '%</p></div>' +
       '<a class="btn btn-ghost btn-sm" href="#/group">' + icon('arrow-left', 15) + ' All group tests</a></div>';
@@ -674,10 +991,13 @@
         '<li>' + icon('list', 16) + '<span><b>Fair review:</b> answer key and explanations unlock when the window closes at ' + esc(fmtPktTime(test.closes)) + ' PKT.</span></li>' +
         '</ul>' +
         '<form id="gr-brief-form" novalidate class="gr-name-form">' +
-          '<label class="gr-label" for="gr-name">Your name on the leaderboard</label>' +
-          '<input class="input" id="gr-name" name="gr-name" type="text" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="e.g. Ali R." value="' + esc(AEC.state.groupName || '') + '">' +
-          '<span class="form-hint">2–40 characters, shown publicly with your score and time. First name + initial works well. Please do not use your CNIC, phone number or email.</span>' +
+          '<label class="gr-label" for="gr-name">Your name</label>' +
+          '<input class="input" id="gr-name" name="gr-name" type="text" maxlength="40" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="Your full name" value="' + esc(AEC.state.groupName || '') + '">' +
           '<span class="gr-field-error" id="gr-name-err" role="alert" hidden></span>' +
+          '<label class="gr-label mt-2" for="gr-email">Your email address</label>' +
+          '<input class="input" id="gr-email" name="gr-email" type="email" maxlength="254" autocomplete="email" spellcheck="false" placeholder="name@example.com" value="' + esc(AEC.state.groupEmail || '') + '">' +
+          '<span class="gr-field-error" id="gr-email-err" role="alert" hidden></span>' +
+          '<p class="xs muted mt-2"><b>Disclaimer:</b> Your name and email will be saved in the database for result and leaderboard creation purposes only.</p>' +
           '<div class="row mt-3"><button class="btn btn-gold btn-lg" type="submit">' + icon('play', 18) + ' Start live test</button>' +
           '<a class="btn btn-ghost" href="#/group">Cancel</a></div>' +
         '</form></div>';
@@ -703,17 +1023,27 @@
           renderBriefing(root, test);
           return;
         }
-        var input = document.getElementById('gr-name');
-        var v = validateName(input ? input.value : '');
-        var errEl = document.getElementById('gr-name-err');
-        if (!v.ok) {
-          if (errEl) { errEl.textContent = v.error; errEl.hidden = false; }
-          if (input) { input.classList.add('is-invalid'); try { input.focus(); } catch (e) {} }
-          return;
+        var nameInput = document.getElementById('gr-name');
+        var emailInput = document.getElementById('gr-email');
+        var vName = validateName(nameInput ? nameInput.value : '');
+        var vEmail = validateEmail(emailInput ? emailInput.value : '');
+        var nameErr = document.getElementById('gr-name-err');
+        var emailErr = document.getElementById('gr-email-err');
+        var ok = true;
+        if (!vName.ok) {
+          if (nameErr) { nameErr.textContent = vName.error; nameErr.hidden = false; }
+          if (nameInput) { nameInput.classList.add('is-invalid'); if (ok) try { nameInput.focus(); } catch (e) {} }
+          ok = false;
         }
-        beginTest(test, 'live', v.name);
+        if (!vEmail.ok) {
+          if (emailErr) { emailErr.textContent = vEmail.error; emailErr.hidden = false; }
+          if (emailInput) { emailInput.classList.add('is-invalid'); if (ok) try { emailInput.focus(); } catch (e) {} }
+          ok = false;
+        }
+        if (!ok) return;
+        beginTest(test, 'live', vName.name, vEmail.email);
       } else {
-        beginTest(test, 'practice', '');
+        beginTest(test, 'practice', '', '');
       }
     }
 
@@ -725,9 +1055,9 @@
       if (e.target && e.target.id === 'gr-brief-form') { e.preventDefault(); tryStart(); }
     };
     root.oninput = function (e) {
-      if (e.target && e.target.id === 'gr-name') {
+      if (e.target && (e.target.id === 'gr-name' || e.target.id === 'gr-email')) {
         e.target.classList.remove('is-invalid');
-        var errEl = document.getElementById('gr-name-err');
+        var errEl = document.getElementById(e.target.id === 'gr-name' ? 'gr-name-err' : 'gr-email-err');
         if (errEl) errEl.hidden = true;
       }
     };
@@ -855,7 +1185,7 @@
       var ans = draftProgress(dd), tot = dd.ids.length, rem = draftRemaining(dd);
       var msg = '<p>You have answered <strong>' + ans + ' of ' + tot + '</strong> questions; <strong>' + (tot - ans) + '</strong> are still blank. Time remaining: <strong>' + AEC.fmtClock(rem / 1000, true) + '</strong>.</p>';
       if (dd.mode === 'live') {
-        msg += '<p class="small muted" style="margin-top:8px">Your score will be posted to the leaderboard as <strong>' + esc(dd.name) + '</strong> (name, score and time only). This cannot be undone, and the answer key unlocks when the test window closes.</p>';
+        msg += '<p class="small muted" style="margin-top:8px">Your score will be posted to the leaderboard as <strong>' + esc(dd.name) + '</strong> (name, email, score and time). This cannot be undone, and the answer key unlocks when the test window closes. Disclaimer: your name and email are saved for result and leaderboard creation purposes only.</p>';
       } else {
         msg += '<p class="small muted" style="margin-top:8px">Practice paper: you get the scorecard and full explanations immediately. Nothing is sent to the leaderboard. This cannot be undone.</p>';
       }
@@ -916,9 +1246,9 @@
   function renderTake(root, testId) {
     var test = testById(testId);
     if (!test) {
-      AEC.setPage('Group Test', 'Weekly live tests');
+      AEC.setPage('Group Test', 'Daily live mock tests');
       root.onclick = null; root.onsubmit = null; root.oninput = null; root.onkeydown = null;
-      root.innerHTML = emptyCard('That group test was not found', 'The link may be out of date. Open the Group Test page to see the current weekly papers.', '#/group', 'Back to Group Test', 'users');
+      root.innerHTML = emptyCard('That group test was not found', 'The link may be out of date. Open the Group Test page to see the current daily papers.', '#/group', 'Back to Group Test', 'users');
       return;
     }
     var draft = AEC.state.groupDraft;
@@ -943,7 +1273,7 @@
       });
     }
     if (!res) {
-      root.innerHTML = emptyCard('No group test result yet', 'Take a weekly paper from the Group Test page and your scorecard will appear here.', '#/group', 'Go to Group Test', 'users');
+      root.innerHTML = emptyCard('No group test result yet', 'Take a daily paper from the Group Test page and your scorecard will appear here.', '#/group', 'Go to Group Test', 'users');
       return;
     }
 
@@ -1047,7 +1377,7 @@
     var test = testById(testId);
     if (!test) {
       AEC.setPage('Leaderboard', 'Group Test');
-      root.innerHTML = emptyCard('Choose a test to see its leaderboard', 'Every weekly group test has its own leaderboard.', '#/group', 'Back to Group Test', 'trophy');
+      root.innerHTML = emptyCard('Choose a test to see its leaderboard', 'Every group test has its own leaderboard.', '#/group', 'Back to Group Test', 'trophy');
       return;
     }
     AEC.setPage('Leaderboard', 'Group Test');
@@ -1059,7 +1389,8 @@
 
     var loadingHtml = '<div class="empty"><span class="card-icon gold">' + icon('trophy', 24) + '</span><h3>Loading leaderboard…</h3><p>Fetching the latest scores.</p></div>';
 
-    root.innerHTML = '<div class="page-head"><div><span class="eyebrow">' + icon('trophy', 15) + ' Leaderboard · Week ' + esc(test.week) + '</span>' +
+    var weekLabel = test.weekLabel || (test.week ? ('Week ' + test.week) : (test.date ? fmtDateLongPkt(test.date) : 'Test'));
+    root.innerHTML = '<div class="page-head"><div><span class="eyebrow">' + icon('trophy', 15) + ' Leaderboard &middot; ' + esc(weekLabel) + '</span>' +
       '<h2>' + esc(test.title) + '</h2>' +
       '<p class="lead">Best attempt per name. Ranked by highest score, then fastest time. ' + esc(windowLine(test)) + '.</p></div>' +
       '<div class="row"><a class="btn btn-outline btn-sm" href="#/group">' + icon('arrow-left', 14) + ' All group tests</a>' +
@@ -1068,7 +1399,7 @@
 
     function notConnectedHtml() {
       return '<div class="card"><div class="empty"><span class="card-icon gold">' + icon('info', 24) + '</span>' +
-        '<h3>Leaderboard not connected yet</h3><p>The weekly papers and timed runner still work, but scores stay on each device until the group admin connects the leaderboard backend.</p>' +
+        '<h3>Leaderboard not connected yet</h3><p>The daily papers and timed runner still work, but scores stay on each device until the group admin connects the leaderboard backend.</p>' +
         '<a class="btn btn-primary btn-sm" href="#/group">Back to Group Test</a></div></div>';
     }
 

@@ -146,6 +146,7 @@
       groupResults: {},
       groupSubmitted: {},
       groupName: '',
+      groupEmail: '',
       practiceHistory: [],
       essay: { draft: null, history: [], checklist: {} },
       interview: { stats: {}, sets: [], ready: [] },
@@ -174,6 +175,7 @@
     if (isObj(raw.groupResults)) out.groupResults = raw.groupResults;
     if (isObj(raw.groupSubmitted)) out.groupSubmitted = raw.groupSubmitted;
     if (typeof raw.groupName === 'string') out.groupName = raw.groupName.slice(0, 40);
+    if (typeof raw.groupEmail === 'string') out.groupEmail = raw.groupEmail.slice(0, 254);
     if (Array.isArray(raw.practiceHistory)) out.practiceHistory = raw.practiceHistory.slice(0, 80);
     if (isObj(raw.essay)) {
       if (isObj(raw.essay.draft)) out.essay.draft = raw.essay.draft;
